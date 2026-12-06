@@ -1,0 +1,9 @@
+{
+  "name": "alyz-engine",
+  "version": "1.0.0",
+  "description": "ALYZ EXCUTION Engine — Inject + Build",
+  "main": "inject.js",
+  "dependencies": {
+    "adm-zip": "^0.5.10"
+  }
+}
