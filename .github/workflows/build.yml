@@ -73,12 +73,32 @@ jobs:
           cd workspace
           flutter pub get
 
+      # 7b. Restore Gradle Wrapper - FIX buat project yang gada gradle/wrapper
+      - name: Restore Gradle Wrapper
+        run: |
+          mkdir -p output
+          mkdir -p workspace/android/gradle/wrapper
+          cat > workspace/android/gradle/wrapper/gradle-wrapper.properties <<'EOF'
+          distributionBase=GRADLE_USER_HOME
+          distributionPath=wrapper/dists
+          distributionUrl=https\://services.gradle.org/distributions/gradle-9.3.1-bin.zip
+          networkTimeout=10000
+          validateDistributionUrl=true
+          zipStoreBase=GRADLE_USER_HOME
+          zipStorePath=wrapper/dists
+          EOF
+          cp $FLUTTER_ROOT/packages/flutter_tools/templates/app/android.tmpl/gradlew workspace/android/gradlew || true
+          cp $FLUTTER_ROOT/packages/flutter_tools/templates/app/android.tmpl/gradlew.bat workspace/android/gradlew.bat || true
+          chmod +x workspace/android/gradlew || true
+          cat workspace/android/gradle/wrapper/gradle-wrapper.properties
+
       # 8. Build APK Release
       - name: Flutter Build APK
         env:
           CI: 'true'
         run: |
           cd workspace
+          set -o pipefail
           yes | flutter build apk --release 2>&1 | tee ../output/flutter_build.log
 
       # 9. Siapkan output APK
@@ -104,6 +124,7 @@ jobs:
           git config user.email "engine@alyz.local"
           git add output/app-release.apk output/build.log || true
           git diff --staged --quiet || git commit -m "Build #${{ github.run_number }} - $(date '+%Y-%m-%d %H:%M')"
+          git pull --rebase origin main || true
           git push
 
       # 12. Bersihkan workspace dan incoming setelah build
@@ -118,4 +139,5 @@ jobs:
           git config user.email "engine@alyz.local"
           git add incoming/ || true
           git diff --staged --quiet || git commit -m "Cleanup setelah build #${{ github.run_number }}"
+          git pull --rebase origin main || true
           git push
