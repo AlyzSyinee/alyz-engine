@@ -71,13 +71,9 @@ jobs:
               if (localPropertiesFile.exists()) {
                   localPropertiesFile.inputStream().use { properties.load(it) }
               }
-              val flutterSdkPath = run {
-                  val fromProperties = properties.getProperty("flutter.sdk")
-                  val fromEnv = System.getenv("FLUTTER_ROOT") ?: System.getenv("FLUTTER_HOME")
-                  val path = fromProperties ?: fromEnv
-                  checkNotNull(path) { "flutter.sdk not set in local.properties and FLUTTER_ROOT not set" }
-                  path
-              }
+              val flutterSdkPath = properties.getProperty("flutter.sdk")
+                  ?: System.getenv("FLUTTER_ROOT")
+                  ?: "/opt/hostedtoolcache/flutter/stable-3.50.2-x64/flutter"
               includeBuild("$flutterSdkPath/packages/flutter_tools/gradle")
               repositories {
                   google()
