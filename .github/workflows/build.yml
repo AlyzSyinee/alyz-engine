@@ -22,35 +22,34 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      # 1. Checkout repo engine
       - name: Checkout Repo
         uses: actions/checkout@v4
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
 
-      # 2. Setup Java 17
       - name: Setup Java 17
         uses: actions/setup-java@v4
         with:
           java-version: '17'
           distribution: 'temurin'
 
-      # 3. Setup Flutter 3.50.2 stable
-      - name: Setup Flutter
+      # Flutter 3.50.2 — butuh AGP 9.1.1+ dan Gradle 9.5.0+
+      - name: Setup Flutter 3.50.2
         uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.50.2'
           channel: 'stable'
           cache: true
 
-      # 4. Install Node.js dependencies untuk inject.js
+      - name: Verifikasi Flutter Version
+        run: flutter --version
+
       - name: Install Node Dependencies
         run: |
           cd engine
           npm install
 
-      # 5. Validasi Secret GOOGLE_SERVICES_JSON
-      - name: Validasi Secret
+      - name: Validasi Secret GOOGLE_SERVICES_JSON
         run: |
           if [ -z "$GOOGLE_SERVICES_JSON" ]; then
             echo "ERROR: Secret GOOGLE_SERVICES_JSON tidak ditemukan!"
@@ -61,83 +60,50 @@ jobs:
           fi
           echo "Secret GOOGLE_SERVICES_JSON ditemukan ✓"
 
-      # 6. Jalankan ENGINE INJECT
       - name: Run Engine Inject
         run: node engine/inject.js
 
-      # 7. Flutter pub get
       - name: Flutter Pub Get
-        env:
-          CI: 'true'
         run: |
           cd workspace
           flutter pub get
 
-      # 7b. Restore Gradle Wrapper - FIX buat project yang gada gradle/wrapper
-      - name: Restore Gradle Wrapper
-        run: |
-          mkdir -p output
-          mkdir -p workspace/android/gradle/wrapper
-          cat > workspace/android/gradle/wrapper/gradle-wrapper.properties <<'EOF'
-          distributionBase=GRADLE_USER_HOME
-          distributionPath=wrapper/dists
-          distributionUrl=https\://services.gradle.org/distributions/gradle-9.3.1-bin.zip
-          networkTimeout=10000
-          validateDistributionUrl=true
-          zipStoreBase=GRADLE_USER_HOME
-          zipStorePath=wrapper/dists
-          EOF
-          cp $FLUTTER_ROOT/packages/flutter_tools/templates/app/android.tmpl/gradlew workspace/android/gradlew || true
-          cp $FLUTTER_ROOT/packages/flutter_tools/templates/app/android.tmpl/gradlew.bat workspace/android/gradlew.bat || true
-          chmod +x workspace/android/gradlew || true
-          cat workspace/android/gradle/wrapper/gradle-wrapper.properties
-
-      # 8. Build APK Release
-      - name: Flutter Build APK
-        env:
-          CI: 'true'
+      - name: Flutter Build APK Release
         run: |
           cd workspace
-          set -o pipefail
-          yes | flutter build apk --release 2>&1 | tee ../output/flutter_build.log
+          flutter build apk --release 2>&1 | tee ../output/flutter_build.log
 
-      # 9. Siapkan output APK
-      - name: Siapkan Output APK
+      - name: Siapkan Output
         run: |
           mkdir -p output
           cp workspace/build/app/outputs/flutter-apk/app-release.apk output/app-release.apk
-          echo "Build selesai: $(date)" >> output/build.log
+          echo "=== BUILD SUKSES: $(date) ===" >> output/build.log
           cat output/flutter_build.log >> output/build.log
+          echo "APK size: $(du -sh output/app-release.apk | cut -f1)"
 
-      # 10. Upload APK sebagai GitHub Artifact
-      - name: Upload APK Artifact
+      - name: Upload APK sebagai Artifact
         uses: actions/upload-artifact@v4
         with:
           name: app-release-apk
           path: output/app-release.apk
           retention-days: 7
 
-      # 11. Commit APK + Log ke repo (sebagai gudang)
       - name: Commit APK + Log ke Repo
         run: |
           git config user.name  "ALYZ Engine"
           git config user.email "engine@alyz.local"
           git add output/app-release.apk output/build.log || true
-          git diff --staged --quiet || git commit -m "Build #${{ github.run_number }} - $(date '+%Y-%m-%d %H:%M')"
-          git pull --rebase origin main || true
+          git diff --staged --quiet || git commit -m "Build #${{ github.run_number }} SUKSES - $(date '+%Y-%m-%d %H:%M')"
           git push
 
-      # 12. Bersihkan workspace dan incoming setelah build
       - name: Bersihkan Workspace
         if: always()
         run: |
           rm -rf workspace/ || true
-          # Reset incoming/project.zip ke .gitkeep agar repo bersih
           rm -f incoming/project.zip || true
           touch incoming/.gitkeep
           git config user.name  "ALYZ Engine"
           git config user.email "engine@alyz.local"
           git add incoming/ || true
           git diff --staged --quiet || git commit -m "Cleanup setelah build #${{ github.run_number }}"
-          git pull --rebase origin main || true
           git push
