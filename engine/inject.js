@@ -407,109 +407,182 @@ function injectManifest() {
   log('AndroidManifest.xml berhasil diupdate')
 }
 
-// ─── STEP 7: INJECT build.gradle.kts ─────────────────────────────────────────
+// ─── STEP 7: TIMPA build.gradle.kts app + settings.gradle.kts + gradle-wrapper ─
 
 function injectBuildGradle() {
-  log('=== STEP 7: Inject build.gradle.kts ===')
-  const gradlePath = path.join(WORKSPACE, 'android', 'app', 'build.gradle.kts')
-  let content = readFile(gradlePath)
+  log('=== STEP 7: Timpa gradle files untuk Flutter 3.50.2 ===')
 
-  if (!content) {
-    // Coba versi groovy (.gradle)
-    const groovyPath = path.join(WORKSPACE, 'android', 'app', 'build.gradle')
-    content = readFile(groovyPath)
-    if (content) {
-      injectGroovyGradle(groovyPath, content)
-      return
-    }
-    failBuild('build.gradle.kts / build.gradle tidak ditemukan')
-  }
+  // ── 7a. Ambil applicationId dari build.gradle lama dulu ──────────────────
+  let appId = 'com.example.app'
+  const ktsPath    = path.join(WORKSPACE, 'android', 'app', 'build.gradle.kts')
+  const groovyPath = path.join(WORKSPACE, 'android', 'app', 'build.gradle')
+  const existingKts    = readFile(ktsPath)
+  const existingGroovy = readFile(groovyPath)
+  const existingContent = existingKts || existingGroovy || ''
 
-  // Pastikan minSdk >= 21
-  if (/minSdk\s*=\s*[0-9]+/.test(content)) {
-    content = content.replace(/minSdk\s*=\s*([0-9]+)/, (_, v) => {
-      const val = parseInt(v)
-      if (val < 21) {
-        log(`  minSdk dinaikkan dari ${v} ke 21`)
-        return 'minSdk = 21'
-      }
-      return `minSdk = ${v}`
-    })
+  const idMatchKts    = existingContent.match(/applicationId\s*=\s*["']([^"']+)["']/)
+  const idMatchGroovy = existingContent.match(/applicationId\s+["']([^"']+)["']/)
+  const idMatch = idMatchKts || idMatchGroovy
+  if (idMatch) {
+    appId = idMatch[1]
+    log(`  Detected applicationId: ${appId}`)
   } else {
-    content = content.replace(/defaultConfig\s*\{/, 'defaultConfig {\n        minSdk = 21')
-    log('  Tambah minSdk = 21')
+    log(`  applicationId tidak ditemukan, pakai default: ${appId}`)
   }
 
-  // Plugin google-services
-  if (!content.includes('com.google.gms.google-services')) {
-    if (content.includes('plugins {')) {
-      content = content.replace('plugins {', 'plugins {\n    id("com.google.gms.google-services")')
-      log('  Tambah plugin com.google.gms.google-services')
-    }
-  } else {
-    log('  Plugin google-services sudah ada')
-  }
-
-  writeFile(gradlePath, content)
-  log('build.gradle.kts berhasil diupdate')
+  // ── 7b. Timpa total app/build.gradle.kts ─────────────────────────────────
+  const appBuildGradle = `plugins {
+    id("com.android.application")
+    id("kotlin-android")
+    id("dev.flutter.flutter-gradle-plugin")
+    id("com.google.gms.google-services")
 }
 
-function injectGroovyGradle(groovyPath, content) {
-  if (/minSdkVersion\s+[0-9]+/.test(content)) {
-    content = content.replace(/minSdkVersion\s+([0-9]+)/, (_, v) => {
-      const val = parseInt(v)
-      return val < 21 ? 'minSdkVersion 21' : `minSdkVersion ${v}`
-    })
-  }
-  if (!content.includes('com.google.gms.google-services')) {
-    content = `apply plugin: 'com.google.gms.google-services'\n` + content
-    log('  Tambah apply plugin google-services (groovy)')
-  }
-  writeFile(groovyPath, content)
-  log('build.gradle (groovy) berhasil diupdate')
+android {
+    namespace  = "${appId}"
+    compileSdk = 35
+    ndkVersion = flutter.ndkVersion
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_11
+        targetCompatibility = JavaVersion.VERSION_11
+    }
+
+    kotlinOptions {
+        jvmTarget = "11"
+    }
+
+    defaultConfig {
+        applicationId   = "${appId}"
+        minSdk          = 21
+        targetSdk       = 35
+        versionCode     = flutter.versionCode
+        versionName     = flutter.versionName
+        multiDexEnabled = true
+    }
+
+    buildTypes {
+        release {
+            signingConfig     = signingConfigs.getByName("debug")
+            isMinifyEnabled   = false
+            isShrinkResources = false
+        }
+    }
 }
 
-// ─── STEP 8: INJECT project-level build.gradle.kts ───────────────────────────
+flutter {
+    source = "../.."
+}
+
+dependencies {
+    implementation("androidx.multidex:multidex:2.0.1")
+}
+`
+  writeFile(ktsPath, appBuildGradle)
+  // Hapus groovy jika ada, biar tidak conflict
+  if (fs.existsSync(groovyPath)) {
+    fs.unlinkSync(groovyPath)
+    log('  Hapus build.gradle (groovy) lama')
+  }
+  log('  app/build.gradle.kts ditimpa')
+
+  // ── 7c. Timpa total android/build.gradle.kts (root) ─────────────────────
+  const rootBuildGradle = `allprojects {
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+val newBuildDir: Directory = rootProject.layout.buildDirectory.dir("../../build").get()
+rootProject.layout.buildDirectory.value(newBuildDir)
+
+subprojects {
+    layout.buildDirectory.value(newBuildDir.dir(project.name))
+    project.evaluationDependsOn(":app")
+}
+
+tasks.register<Delete>("clean") {
+    delete(rootProject.layout.buildDirectory)
+}
+`
+  const rootKtsPath    = path.join(WORKSPACE, 'android', 'build.gradle.kts')
+  const rootGroovyPath = path.join(WORKSPACE, 'android', 'build.gradle')
+  writeFile(rootKtsPath, rootBuildGradle)
+  if (fs.existsSync(rootGroovyPath)) {
+    fs.unlinkSync(rootGroovyPath)
+    log('  Hapus root build.gradle (groovy) lama')
+  }
+  log('  android/build.gradle.kts ditimpa')
+
+  // ── 7d. Timpa total android/settings.gradle.kts ──────────────────────────
+  const settingsGradle = `pluginManagement {
+    val flutterSdkPath: String = run {
+        val properties = java.util.Properties()
+        file("local.properties").inputStream().use { properties.load(it) }
+        val path = properties.getProperty("flutter.sdk")
+        checkNotNull(path) { "flutter.sdk not set in local.properties" }
+        path
+    }
+
+    includeBuild("${'$'}{flutterSdkPath}/packages/flutter_tools/gradle")
+
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
+plugins {
+    id("dev.flutter.flutter-plugin-loader") version "1.0.0"
+    id("com.android.application")          version "9.1.1" apply false
+    id("org.jetbrains.kotlin.android")     version "2.1.0" apply false
+    id("com.google.gms.google-services")   version "4.4.2" apply false
+}
+
+include(":app")
+`
+  const settingsKtsPath    = path.join(WORKSPACE, 'android', 'settings.gradle.kts')
+  const settingsGroovyPath = path.join(WORKSPACE, 'android', 'settings.gradle')
+  writeFile(settingsKtsPath, settingsGradle)
+  if (fs.existsSync(settingsGroovyPath)) {
+    fs.unlinkSync(settingsGroovyPath)
+    log('  Hapus settings.gradle (groovy) lama')
+  }
+  log('  android/settings.gradle.kts ditimpa')
+
+  // ── 7e. Timpa gradle-wrapper.properties → Gradle 9.5.0 ──────────────────
+  const wrapperDir  = path.join(WORKSPACE, 'android', 'gradle', 'wrapper')
+  const wrapperPath = path.join(wrapperDir, 'gradle-wrapper.properties')
+  fs.mkdirSync(wrapperDir, { recursive: true })
+  const wrapperContent = `distributionBase=GRADLE_USER_HOME
+distributionPath=wrapper/dists
+zipStoreBase=GRADLE_USER_HOME
+zipStorePath=wrapper/dists
+distributionUrl=https\\://services.gradle.org/distributions/gradle-9.5.0-bin.zip
+`
+  writeFile(wrapperPath, wrapperContent)
+  log('  gradle-wrapper.properties → Gradle 9.5.0')
+
+  // ── 7f. Timpa gradle.properties ──────────────────────────────────────────
+  const gradlePropsPath = path.join(WORKSPACE, 'android', 'gradle.properties')
+  const gradleProps = `org.gradle.jvmargs=-Xmx4G -XX:MaxMetaspaceSize=2G -Dfile.encoding=UTF-8
+android.useAndroidX=true
+android.enableJetifier=true
+org.gradle.parallel=true
+org.gradle.caching=true
+`
+  writeFile(gradlePropsPath, gradleProps)
+  log('  gradle.properties diupdate')
+
+  log('STEP 7 selesai — semua gradle file kompatibel Flutter 3.50.2 (AGP 9.1.1 + Gradle 9.5.0)')
+}
+
+// ─── STEP 8: SKIP — sudah ditangani di STEP 7 ────────────────────────────────
 
 function injectRootBuildGradle() {
-  log('=== STEP 8: Inject root android/build.gradle.kts ===')
-  const ktsPath    = path.join(WORKSPACE, 'android', 'build.gradle.kts')
-  const groovyPath = path.join(WORKSPACE, 'android', 'build.gradle')
-
-  let isKts = true
-  let content = readFile(ktsPath)
-  if (!content) {
-    content = readFile(groovyPath)
-    isKts = false
-    if (!content) {
-      log('  Root build.gradle tidak ditemukan, skip')
-      return
-    }
-  }
-
-  const googlePlugin = 'com.google.gms:google-services'
-  if (!content.includes(googlePlugin)) {
-    if (isKts) {
-      if (content.includes('dependencies {')) {
-        content = content.replace(
-          'dependencies {',
-          `dependencies {\n        classpath("com.google.gms:google-services:4.4.1")`
-        )
-      }
-    } else {
-      if (content.includes('dependencies {')) {
-        content = content.replace(
-          'dependencies {',
-          `dependencies {\n        classpath 'com.google.gms:google-services:4.4.1'`
-        )
-      }
-    }
-    log('  Tambah classpath google-services ke root build.gradle')
-  } else {
-    log('  google-services classpath sudah ada')
-  }
-
-  writeFile(isKts ? ktsPath : groovyPath, content)
+  log('=== STEP 8: Skip (sudah ditangani di STEP 7) ===')
 }
 
 // ─── STEP 9: BUAT firebase_options.dart PLACEHOLDER ──────────────────────────
