@@ -35,7 +35,7 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      # 3. Setup Flutter 3.22 stable
+      # 3. Setup Flutter 3.50.2 stable
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
@@ -67,15 +67,19 @@ jobs:
 
       # 7. Flutter pub get
       - name: Flutter Pub Get
+        env:
+          CI: 'true'
         run: |
           cd workspace
           flutter pub get
 
       # 8. Build APK Release
       - name: Flutter Build APK
+        env:
+          CI: 'true'
         run: |
           cd workspace
-          flutter build apk --release 2>&1 | tee ../output/flutter_build.log
+          yes | flutter build apk --release 2>&1 | tee ../output/flutter_build.log
 
       # 9. Siapkan output APK
       - name: Siapkan Output APK
