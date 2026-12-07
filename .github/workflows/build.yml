@@ -22,20 +22,18 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      # 1. Checkout repo engine
       - name: Checkout Repo
         uses: actions/checkout@v4
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
+          fetch-depth: 0
 
-      # 2. Setup Java 17
       - name: Setup Java 17
         uses: actions/setup-java@v4
         with:
           java-version: '17'
           distribution: 'temurin'
 
-      # 3. Setup Flutter 3.22 stable
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
@@ -43,49 +41,42 @@ jobs:
           channel: 'stable'
           cache: true
 
-      # 4. Install Node.js dependencies untuk inject.js
       - name: Install Node Dependencies
         run: |
           cd engine
           npm install
 
-      # 5. Validasi Secret GOOGLE_SERVICES_JSON
       - name: Validasi Secret
         run: |
           if [ -z "$GOOGLE_SERVICES_JSON" ]; then
             echo "ERROR: Secret GOOGLE_SERVICES_JSON tidak ditemukan!"
-            echo "Tambahkan di: Repo > Settings > Secrets and variables > Actions > New repository secret"
-            echo "Name: GOOGLE_SERVICES_JSON"
-            echo "Value: (paste seluruh isi google-services.json dari Firebase Console)"
             exit 1
           fi
-          echo "Secret GOOGLE_SERVICES_JSON ditemukan ✓"
+          echo "Secret GOOGLE_SERVICES_JSON ditemukan"
 
-      # 6. Jalankan ENGINE INJECT
       - name: Run Engine Inject
         run: node engine/inject.js
 
-      # 7. Flutter pub get
       - name: Flutter Pub Get
         run: |
           cd workspace
           flutter pub get
 
-      # 8. Build APK Release
       - name: Flutter Build APK
         run: |
+          set -o pipefail
+          mkdir -p output
           cd workspace
           flutter build apk --release 2>&1 | tee ../output/flutter_build.log
 
-      # 9. Siapkan output APK
       - name: Siapkan Output APK
         run: |
           mkdir -p output
+          ls -lh workspace/build/app/outputs/flutter-apk/
           cp workspace/build/app/outputs/flutter-apk/app-release.apk output/app-release.apk
           echo "Build selesai: $(date)" >> output/build.log
           cat output/flutter_build.log >> output/build.log
 
-      # 10. Upload APK sebagai GitHub Artifact
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
@@ -93,25 +84,24 @@ jobs:
           path: output/app-release.apk
           retention-days: 7
 
-      # 11. Commit APK + Log ke repo (sebagai gudang)
       - name: Commit APK + Log ke Repo
         run: |
-          git config user.name  "ALYZ Engine"
+          git config user.name "ALYZ Engine"
           git config user.email "engine@alyz.local"
           git add output/app-release.apk output/build.log || true
           git diff --staged --quiet || git commit -m "Build #${{ github.run_number }} - $(date '+%Y-%m-%d %H:%M')"
-          git push
+          git pull --rebase origin main || git pull origin main
+          git push || (git pull --rebase origin main && git push)
 
-      # 12. Bersihkan workspace dan incoming setelah build
       - name: Bersihkan Workspace
         if: always()
         run: |
           rm -rf workspace/ || true
-          # Reset incoming/project.zip ke .gitkeep agar repo bersih
           rm -f incoming/project.zip || true
           touch incoming/.gitkeep
-          git config user.name  "ALYZ Engine"
+          git config user.name "ALYZ Engine"
           git config user.email "engine@alyz.local"
           git add incoming/ || true
           git diff --staged --quiet || git commit -m "Cleanup setelah build #${{ github.run_number }}"
-          git push
+          git pull --rebase origin main || true
+          git push || true
