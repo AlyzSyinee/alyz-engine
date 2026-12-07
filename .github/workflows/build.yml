@@ -1,56 +1,117 @@
 name: Build APK
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
+    inputs:
+      projectName:
+        description: 'Nama project Flutter'
+        required: false
+        default: 'alyz-project'
+  push:
+    paths:
+      - 'incoming/project.zip'
+
+permissions:
+  contents: write
+
+env:
+  GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
 
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-java@v4
+      # 1. Checkout repo engine
+      - name: Checkout Repo
+        uses: actions/checkout@v4
         with:
-          distribution: temurin
-          java-version: '17'
+          token: ${{ secrets.GITHUB_TOKEN }}
 
-      - uses: subosito/flutter-action@v2
+      # 2. Setup Java 17
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      # 3. Setup Flutter 3.22 stable
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.35.4'
+          channel: 'stable'
           cache: true
 
-      - name: Fix gradle files
+      # 4. Install Node.js dependencies untuk inject.js
+      - name: Install Node Dependencies
         run: |
-          cat > android/settings.gradle.kts <<'EOF'
-          pluginManagement {
-            includeBuild("../flutter/packages/flutter_tools/gradle")
-            repositories {
-              google()
-              mavenCentral()
-              gradlePluginPortal()
-            }
-          }
-          plugins {
-            id("dev.flutter.flutter-plugin-loader") version "1.0.0"
-            id("com.android.application") version "8.3.0" apply false
-            id("org.jetbrains.kotlin.android") version "1.9.22" apply false
-          }
-          include(":app")
-          EOF
-          cat android/settings.gradle.kts
+          cd engine
+          npm install
 
-      - name: Build APK
-        env:
-          CI: 'true'
+      # 5. Validasi Secret GOOGLE_SERVICES_JSON
+      - name: Validasi Secret
+        run: |
+          if [ -z "$GOOGLE_SERVICES_JSON" ]; then
+            echo "ERROR: Secret GOOGLE_SERVICES_JSON tidak ditemukan!"
+            echo "Tambahkan di: Repo > Settings > Secrets and variables > Actions > New repository secret"
+            echo "Name: GOOGLE_SERVICES_JSON"
+            echo "Value: (paste seluruh isi google-services.json dari Firebase Console)"
+            exit 1
+          fi
+          echo "Secret GOOGLE_SERVICES_JSON ditemukan ✓"
+
+      # 6. Jalankan ENGINE INJECT
+      - name: Run Engine Inject
+        run: node engine/inject.js
+
+      # 7. Flutter pub get
+      - name: Flutter Pub Get
+        run: |
+          cd workspace
+          flutter pub get
+
+      # 8. Build APK Release
+      - name: Flutter Build APK
+        run: |
+          cd workspace
+          flutter build apk --release 2>&1 | tee ../output/flutter_build.log
+
+      # 9. Siapkan output APK
+      - name: Siapkan Output APK
         run: |
           mkdir -p output
-          cd workspace 2>/dev/null || cd .
-          flutter pub get
-          flutter build apk --release
+          cp workspace/build/app/outputs/flutter-apk/app-release.apk output/app-release.apk
+          echo "Build selesai: $(date)" >> output/build.log
+          cat output/flutter_build.log >> output/build.log
 
-      - uses: actions/upload-artifact@v4
+      # 10. Upload APK sebagai GitHub Artifact
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
         with:
-          name: app-release
-          path: "**/app-release.apk"
+          name: app-release-apk
+          path: output/app-release.apk
+          retention-days: 7
+
+      # 11. Commit APK + Log ke repo (sebagai gudang)
+      - name: Commit APK + Log ke Repo
+        run: |
+          git config user.name  "ALYZ Engine"
+          git config user.email "engine@alyz.local"
+          git add output/app-release.apk output/build.log || true
+          git diff --staged --quiet || git commit -m "Build #${{ github.run_number }} - $(date '+%Y-%m-%d %H:%M')"
+          git push
+
+      # 12. Bersihkan workspace dan incoming setelah build
+      - name: Bersihkan Workspace
+        if: always()
+        run: |
+          rm -rf workspace/ || true
+          # Reset incoming/project.zip ke .gitkeep agar repo bersih
+          rm -f incoming/project.zip || true
+          touch incoming/.gitkeep
+          git config user.name  "ALYZ Engine"
+          git config user.email "engine@alyz.local"
+          git add incoming/ || true
+          git diff --staged --quiet || git commit -m "Cleanup setelah build #${{ github.run_number }}"
+          git push
