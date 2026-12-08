@@ -7,433 +7,337 @@ const INCOMING  = path.join(__dirname, '../incoming/project.zip')
 const LOG_FILE  = path.join(__dirname, '../output/build.log')
 
 const logs = []
-
 function log(msg) {
   const line = `[${new Date().toISOString()}] ${msg}`
   logs.push(line)
   console.log(line)
 }
-
 function writeLog() {
   fs.mkdirSync(path.dirname(LOG_FILE), { recursive: true })
   fs.writeFileSync(LOG_FILE, logs.join('\n'))
 }
-
 function failBuild(reason) {
   log(`GAGAL: ${reason}`)
   writeLog()
   process.exit(1)
 }
-
-// ─── HELPERS ──────────────────────────────────────────────────────────────────
-
-function readFile(filePath) {
-  if (!fs.existsSync(filePath)) return null
-  return fs.readFileSync(filePath, 'utf8')
+function readFile(p) {
+  if (!fs.existsSync(p)) return null
+  return fs.readFileSync(p, 'utf8')
+}
+function writeFile(p, content) {
+  fs.mkdirSync(path.dirname(p), { recursive: true })
+  fs.writeFileSync(p, content, 'utf8')
+  log(`  Tulis: ${p.replace(WORKSPACE, 'workspace')}`)
+}
+function deleteIfExists(p) {
+  if (fs.existsSync(p)) { fs.unlinkSync(p); log(`  Hapus: ${p.replace(WORKSPACE,'workspace')}`) }
 }
 
-function writeFile(filePath, content) {
-  fs.mkdirSync(path.dirname(filePath), { recursive: true })
-  fs.writeFileSync(filePath, content, 'utf8')
-  log(`  Tulis: ${filePath.replace(WORKSPACE, 'workspace')}`)
-}
-
-function findFile(dir, name) {
-  if (!fs.existsSync(dir)) return null
-  const items = fs.readdirSync(dir, { withFileTypes: true })
-  for (const item of items) {
-    const full = path.join(dir, item.name)
-    if (item.isDirectory()) {
-      const found = findFile(full, name)
-      if (found) return found
-    } else if (item.name === name) {
-      return full
-    }
-  }
-  return null
-}
-
-// ─── STEP 1: EXTRACT ZIP ──────────────────────────────────────────────────────
-
+// ─── STEP 1: EXTRACT ──────────────────────────────────────────────────────────
 function extractZip() {
   log('=== STEP 1: Extract ZIP ===')
   if (!fs.existsSync(INCOMING)) failBuild('incoming/project.zip tidak ditemukan')
-
   if (fs.existsSync(WORKSPACE)) fs.rmSync(WORKSPACE, { recursive: true, force: true })
   fs.mkdirSync(WORKSPACE, { recursive: true })
 
   const zip = new AdmZip(INCOMING)
   zip.extractAllTo(WORKSPACE, true)
-  log('ZIP berhasil di-extract ke workspace/')
+  log('ZIP berhasil di-extract')
 
-  // Jika ada subfolder tunggal di dalam (zip berisi 1 folder root), masuk ke dalamnya
-  const contents = fs.readdirSync(WORKSPACE)
-  if (contents.length === 1) {
-    const inner = path.join(WORKSPACE, contents[0])
+  // Ratakan jika ada 1 subfolder root
+  const items = fs.readdirSync(WORKSPACE)
+  if (items.length === 1) {
+    const inner = path.join(WORKSPACE, items[0])
     if (fs.statSync(inner).isDirectory()) {
-      // Copy semua isi subfolder ke workspace root
-      const innerItems = fs.readdirSync(inner)
-      for (const item of innerItems) {
-        fs.renameSync(path.join(inner, item), path.join(WORKSPACE, item))
-      }
+      for (const f of fs.readdirSync(inner))
+        fs.renameSync(path.join(inner, f), path.join(WORKSPACE, f))
       fs.rmdirSync(inner)
-      log('Subfolder root diratakan ke workspace/')
+      log('Subfolder root diratakan')
     }
   }
-
-  // Validasi ada pubspec.yaml
-  if (!fs.existsSync(path.join(WORKSPACE, 'pubspec.yaml'))) {
-    failBuild('pubspec.yaml tidak ditemukan. Pastikan zip adalah project Flutter yang valid.')
-  }
-  log('pubspec.yaml ditemukan. Project Flutter valid.')
+  if (!fs.existsSync(path.join(WORKSPACE, 'pubspec.yaml')))
+    failBuild('pubspec.yaml tidak ditemukan — pastikan zip adalah project Flutter yang valid')
+  log('pubspec.yaml ditemukan ✓')
 }
 
-// ─── STEP 2: INJECT PUBSPEC.YAML ──────────────────────────────────────────────
-
+// ─── STEP 2: PUBSPEC ──────────────────────────────────────────────────────────
 function injectPubspec() {
   log('=== STEP 2: Inject pubspec.yaml ===')
-  const filePath = path.join(WORKSPACE, 'pubspec.yaml')
-  let content = readFile(filePath)
+  const p = path.join(WORKSPACE, 'pubspec.yaml')
+  let c = readFile(p)
+  if (!c) failBuild('pubspec.yaml tidak bisa dibaca')
 
-  const deps = [
-    'firebase_core',
-    'firebase_database',
-    'torch_light',
-    'device_info_plus',
-    'shared_preferences'
-  ]
-
-  // Cari blok dependencies:
-  if (!content.includes('dependencies:')) {
-    failBuild('pubspec.yaml tidak punya blok dependencies:')
+  const deps = {
+    'firebase_core':      '^3.6.0',
+    'firebase_database':  '^11.1.4',
+    'torch_light':        '^2.0.0',
+    'device_info_plus':   '^11.1.1',
+    'shared_preferences': '^2.3.3',
   }
-
-  for (const dep of deps) {
-    if (!content.includes(`${dep}:`)) {
-      // Tambahkan setelah baris "dependencies:"
-      content = content.replace(
-        /^(dependencies:\s*\n)/m,
-        `$1  ${dep}: ^latest\n`
-      )
-      log(`  Tambah dependency: ${dep}`)
+  for (const [name, ver] of Object.entries(deps)) {
+    if (!c.includes(`${name}:`)) {
+      c = c.replace(/^(dependencies:\s*\n)/m, `$1  ${name}: ${ver}\n`)
+      log(`  Tambah: ${name}: ${ver}`)
     } else {
-      log(`  Sudah ada: ${dep}`)
+      log(`  Sudah ada: ${name}`)
     }
   }
 
-  // Fix versi "^latest" ke versi aktual yang kompatibel
-  content = content
-    .replace(/torch_light: \^latest/g,          'torch_light: ^2.0.0')
-    .replace(/firebase_core: \^latest/g,         'firebase_core: ^3.3.0')
-    .replace(/firebase_database: \^latest/g,     'firebase_database: ^11.1.0')
-    .replace(/device_info_plus: \^latest/g,      'device_info_plus: ^10.1.0')
-    .replace(/shared_preferences: \^latest/g,    'shared_preferences: ^2.3.0')
-
-  writeFile(filePath, content)
-  log('pubspec.yaml berhasil diupdate')
+  // Pastikan sdk constraint support Dart 3.5+
+  c = c.replace(/sdk:\s*['"][^'"]*['"]/g, "sdk: '>=3.5.0 <4.0.0'")
+  writeFile(p, c)
 }
 
-// ─── STEP 3: BUAT flash_service.dart ─────────────────────────────────────────
-
+// ─── STEP 3: FLASH SERVICE ────────────────────────────────────────────────────
 function injectFlashService() {
   log('=== STEP 3: Buat lib/flash_service.dart ===')
-  const libDir  = path.join(WORKSPACE, 'lib')
-  const filePath = path.join(libDir, 'flash_service.dart')
-
-  const content = `import 'dart:async';
+  writeFile(path.join(WORKSPACE, 'lib', 'flash_service.dart'), `import 'dart:async';
 import 'package:torch_light/torch_light.dart';
 
 class FlashService {
-  static final FlashService _instance = FlashService._internal();
-  factory FlashService() => _instance;
-  FlashService._internal();
+  static final FlashService _i = FlashService._();
+  factory FlashService() => _i;
+  FlashService._();
 
   Timer? _timer;
-  bool _isOn = false;
+  bool _on = false;
+  bool get isOn => _on;
 
-  /// Nyalakan flash terus (speed >= 50 = nyala terus, < 50 = kedip)
   Future<void> turnOn(int speed) async {
-    await _stopTimer();
+    await _stop();
     if (speed >= 50) {
-      // Nyala terus
-      try { await TorchLight.enableTorch(); } catch (_) {}
-      _isOn = true;
+      try { await TorchLight.enableTorch(); _on = true; } catch (_) {}
     } else {
-      // Kedip
-      _startBlink(speed);
+      _blink(speed);
     }
   }
 
-  Future<void> turnOff() async {
-    await _stopTimer();
-    try { await TorchLight.disableTorch(); } catch (_) {}
-    _isOn = false;
-  }
+  Future<void> turnOff() async { await _stop(); _on = false; }
 
-  void _startBlink(int speed) {
-    // speed 1 = 1000ms, speed 49 = lambat, speed 1-49 jadi kedip
-    // Rumus: delay = map(speed, 1, 49, 1000, 100)
-    final ms = (1000 - ((speed - 1) / 48.0) * 900).round();
-    final interval = Duration(milliseconds: ms.clamp(30, 1000));
-    bool state = false;
-    _timer = Timer.periodic(interval, (_) async {
-      state = !state;
+  void _blink(int speed) {
+    final ms = (1000 - ((speed - 1) / 48.0) * 970).round().clamp(30, 1000);
+    bool s = false;
+    _on = true;
+    _timer = Timer.periodic(Duration(milliseconds: ms), (_) async {
+      s = !s;
       try {
-        if (state) {
-          await TorchLight.enableTorch();
-        } else {
-          await TorchLight.disableTorch();
-        }
+        if (s) { await TorchLight.enableTorch(); }
+        else   { await TorchLight.disableTorch(); }
       } catch (_) {}
     });
   }
 
-  Future<void> _stopTimer() async {
-    _timer?.cancel();
-    _timer = null;
+  Future<void> _stop() async {
+    _timer?.cancel(); _timer = null;
     try { await TorchLight.disableTorch(); } catch (_) {}
   }
 
-  bool get isOn => _isOn;
+  Future<void> dispose() async { await _stop(); _on = false; }
 }
-`
-  writeFile(filePath, content)
-  log('flash_service.dart berhasil dibuat')
+`)
 }
 
-// ─── STEP 4: BUAT device_service.dart ────────────────────────────────────────
-
+// ─── STEP 4: DEVICE SERVICE ───────────────────────────────────────────────────
 function injectDeviceService() {
   log('=== STEP 4: Buat lib/device_service.dart ===')
-  const filePath = path.join(WORKSPACE, 'lib', 'device_service.dart')
-
-  const content = `import 'dart:async';
-import 'dart:math';
+  writeFile(path.join(WORKSPACE, 'lib', 'device_service.dart'), `import 'dart:async';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'flash_service.dart';
 
 class DeviceService {
-  static final DeviceService _instance = DeviceService._internal();
-  factory DeviceService() => _instance;
-  DeviceService._internal();
+  static final DeviceService _i = DeviceService._();
+  factory DeviceService() => _i;
+  DeviceService._();
 
-  String? deviceId;
-  Timer? _heartbeatTimer;
-  StreamSubscription? _flashSub;
-  StreamSubscription? _speedSub;
-  int _currentSpeed = 50;
+  String deviceId = '';
+  String brand    = '';
+  String modelRaw = '';
+  String androidVer = '';
+  bool   isPhysical = false;
 
-  Future<void> init() async {
+  Timer? _hb;
+  StreamSubscription<DatabaseEvent>? _flashSub;
+  StreamSubscription<DatabaseEvent>? _speedSub;
+  int _speed = 50;
+
+  void Function(bool)? onFlashChanged;
+  void Function(String)? onStatusChanged;
+
+  Future<void> init({void Function(bool)? onFlash, void Function(String)? onStatus}) async {
+    onFlashChanged  = onFlash;
+    onStatusChanged = onStatus;
+
+    final info    = DeviceInfoPlugin();
+    final android = await info.androidInfo;
+    brand      = android.brand.toUpperCase();
+    modelRaw   = android.model;
+    androidVer = android.version.release;
+    isPhysical = android.isPhysicalDevice;
+
+    final clean = android.model.replaceAll(RegExp(r'[^a-zA-Z0-9]'),'').toUpperCase();
+    final id    = android.id;
+    final last4 = id.length >= 4 ? id.substring(id.length-4).toUpperCase() : id.toUpperCase();
+
     final prefs = await SharedPreferences.getInstance();
-    deviceId = prefs.getString('device_id');
-
-    final deviceInfo  = DeviceInfoPlugin();
-    final androidInfo = await deviceInfo.androidInfo;
-
-    final brand   = androidInfo.brand.toUpperCase();
-    final model   = androidInfo.model.replaceAll(' ', '').toUpperCase();
-    final androidId = androidInfo.id;
-    final last4   = androidId.length >= 4
-        ? androidId.substring(androidId.length - 4).toUpperCase()
-        : androidId.toUpperCase();
-
-    if (deviceId == null) {
-      deviceId = '\$brand-\$model-\$last4';
-      await prefs.setString('device_id', deviceId!);
+    deviceId = prefs.getString('alyz_device_id') ?? '';
+    if (deviceId.isEmpty) {
+      deviceId = '\$brand-\$clean-\$last4';
+      await prefs.setString('alyz_device_id', deviceId);
     }
 
-    final db  = FirebaseDatabase.instance;
-    final ref = db.ref('devices/\$deviceId');
+    onStatusChanged?.call('Mendaftarkan device...');
+    final ref = FirebaseDatabase.instance.ref('devices/\$deviceId');
 
-    // Daftarkan device
     await ref.set({
-      'online':         true,
-      'brand':          brand,
-      'modelRaw':       androidInfo.model,
-      'androidId':      androidId,
-      'androidVersion': androidInfo.version.release,
-      'sdk':            androidInfo.version.sdkInt,
-      'isPhysical':     androidInfo.isPhysicalDevice,
-      'flash':          'off',
-      'speed':          50,
-      'lastSeen':       ServerValue.timestamp,
+      'online': true, 'brand': brand, 'modelRaw': modelRaw,
+      'androidId': id, 'androidVersion': androidVer,
+      'sdk': android.version.sdkInt, 'isPhysical': isPhysical,
+      'flash': 'off', 'speed': 50, 'lastSeen': ServerValue.timestamp,
     });
 
-    // onDisconnect
     await ref.child('online').onDisconnect().set(false);
+    await ref.child('lastSeen').onDisconnect().set(ServerValue.timestamp);
 
-    // Heartbeat 30 detik
-    _heartbeatTimer = Timer.periodic(const Duration(seconds: 30), (_) {
-      ref.update({'lastSeen': ServerValue.timestamp, 'online': true});
+    _hb = Timer.periodic(const Duration(seconds: 30), (_) {
+      ref.update({'online': true, 'lastSeen': ServerValue.timestamp});
     });
 
-    // Listen flash command
-    _flashSub = ref.child('flash').onValue.listen((event) async {
-      final val = event.snapshot.value?.toString() ?? 'off';
-      if (val == 'on') {
-        await FlashService().turnOn(_currentSpeed);
+    onStatusChanged?.call('Mendengarkan perintah Firebase...');
+
+    _speedSub = ref.child('speed').onValue.listen((e) {
+      final v = e.snapshot.value;
+      if (v != null) _speed = int.tryParse(v.toString()) ?? 50;
+    });
+
+    _flashSub = ref.child('flash').onValue.listen((e) async {
+      final v = (e.snapshot.value ?? 'off').toString().toLowerCase();
+      if (v == 'on') {
+        await FlashService().turnOn(_speed);
+        onFlashChanged?.call(true);
+        onStatusChanged?.call('Flash ON (speed: \$_speed)');
       } else {
         await FlashService().turnOff();
+        onFlashChanged?.call(false);
+        onStatusChanged?.call('Flash OFF');
       }
-      // Update status ke Firebase
-      await ref.update({'flash': val});
-    });
-
-    // Listen speed
-    _speedSub = ref.child('speed').onValue.listen((event) {
-      final val = event.snapshot.value;
-      if (val != null) _currentSpeed = int.tryParse(val.toString()) ?? 50;
     });
   }
 
-  void dispose() {
-    _heartbeatTimer?.cancel();
-    _flashSub?.cancel();
-    _speedSub?.cancel();
+  Future<void> dispose() async {
+    _hb?.cancel();
+    await _flashSub?.cancel();
+    await _speedSub?.cancel();
+    await FlashService().dispose();
   }
 }
-`
-  writeFile(filePath, content)
-  log('device_service.dart berhasil dibuat')
+`)
 }
 
-// ─── STEP 5: INJECT main.dart ─────────────────────────────────────────────────
-
+// ─── STEP 5: MAIN DART ────────────────────────────────────────────────────────
 function injectMainDart() {
   log('=== STEP 5: Inject lib/main.dart ===')
-  const filePath = path.join(WORKSPACE, 'lib', 'main.dart')
-  let content    = readFile(filePath)
-
-  if (!content) {
-    // Buat main.dart dari scratch jika tidak ada
-    content = `import 'package:flutter/material.dart';
-import 'package:firebase_core/firebase_core.dart';
-import 'firebase_options.dart';
-import 'device_service.dart';
-import 'flash_service.dart';
-
-Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-  await DeviceService().init();
-  runApp(const MyApp());
-}
-
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
-  @override
-  Widget build(BuildContext context) {
-    return const MaterialApp(
-      home: Scaffold(body: Center(child: Text('ALYZ EXCUTION'))),
-    );
-  }
-}
-`
-    writeFile(filePath, content)
-    log('main.dart dibuat dari scratch')
-    return
-  }
+  const p = path.join(WORKSPACE, 'lib', 'main.dart')
+  let c = readFile(p)
 
   const importBlock = `import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
 import 'device_service.dart';
 import 'flash_service.dart';`
 
-  // Tambah imports jika belum ada
-  if (!content.includes('firebase_core')) {
-    // Tambahkan setelah baris import pertama
-    content = content.replace(
-      /^(import .+;\n)/m,
-      `$1${importBlock}\n`
-    )
-    log('  Tambah imports Firebase + DeviceService')
-  } else {
-    log('  Imports sudah ada, skip')
+  const initBlock = `  WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  await DeviceService().init();`
+
+  if (!c) {
+    log('  main.dart tidak ada, buat dari scratch')
+    writeFile(p, `import 'package:flutter/material.dart';
+${importBlock}
+
+Future<void> main() async {
+${initBlock}
+  runApp(const MaterialApp(home: Scaffold(body: Center(child: Text('ALYZ EXCUTION')))));
+}
+`)
+    return
   }
 
-  // Inject Firebase.initializeApp + DeviceService di main()
-  if (!content.includes('Firebase.initializeApp')) {
-    content = content.replace(
-      /Future<void> main\(\) async \{/,
-      `Future<void> main() async {\n  WidgetsFlutterBinding.ensureInitialized();\n  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);\n  await DeviceService().init();`
-    )
-    if (!content.includes('DeviceService().init()')) {
-      content = content.replace(
-        /void main\(\) \{/,
-        `Future<void> main() async {\n  WidgetsFlutterBinding.ensureInitialized();\n  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);\n  await DeviceService().init();`
-      )
+  if (!c.includes('firebase_core')) {
+    c = c.replace(/^(import .+;\n)/m, `$1${importBlock}\n`)
+    log('  Tambah imports Firebase')
+  }
+
+  if (!c.includes('Firebase.initializeApp')) {
+    // Coba async main dulu
+    if (c.includes('Future<void> main() async {')) {
+      c = c.replace('Future<void> main() async {', `Future<void> main() async {\n${initBlock}`)
+    } else if (c.includes('void main() {')) {
+      c = c.replace('void main() {', `Future<void> main() async {\n${initBlock}`)
+    } else {
+      c = `Future<void> main() async {\n${initBlock}\n}\n` + c
     }
-    log('  Inject Firebase.initializeApp + DeviceService().init()')
+    log('  Inject Firebase.initializeApp + DeviceService')
   } else {
-    log('  Firebase.initializeApp sudah ada, skip')
+    log('  Firebase.initializeApp sudah ada')
   }
 
-  writeFile(filePath, content)
-  log('main.dart berhasil diupdate')
+  writeFile(p, c)
 }
 
-// ─── STEP 6: INJECT AndroidManifest.xml ───────────────────────────────────────
-
+// ─── STEP 6: MANIFEST ─────────────────────────────────────────────────────────
 function injectManifest() {
   log('=== STEP 6: Inject AndroidManifest.xml ===')
-  const manifestPath = path.join(WORKSPACE, 'android', 'app', 'src', 'main', 'AndroidManifest.xml')
-  let content = readFile(manifestPath)
+  const p = path.join(WORKSPACE, 'android', 'app', 'src', 'main', 'AndroidManifest.xml')
+  let c = readFile(p)
+  if (!c) failBuild('AndroidManifest.xml tidak ditemukan')
 
-  if (!content) failBuild('AndroidManifest.xml tidak ditemukan')
-
-  const permissions = [
-    '<uses-permission android:name="android.permission.CAMERA"/>',
-    '<uses-permission android:name="android.permission.FLASHLIGHT"/>',
-    '<uses-permission android:name="android.permission.INTERNET"/>',
-    '<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>',
-    '<uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>',
-    '<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>',
-    '<uses-feature android:name="android.hardware.camera.flash" android:required="false"/>',
+  const perms = [
+    'android.permission.CAMERA',
+    'android.permission.FLASHLIGHT',
+    'android.permission.INTERNET',
+    'android.permission.ACCESS_NETWORK_STATE',
+    'android.permission.FOREGROUND_SERVICE',
+    'android.permission.RECEIVE_BOOT_COMPLETED',
+    'android.permission.WAKE_LOCK',
   ]
-
-  for (const perm of permissions) {
-    const permName = perm.match(/android:name="([^"]+)"/)?.[1]
-    if (!content.includes(permName || perm)) {
-      content = content.replace(/<manifest/, `${perm}\n<manifest`)
-      log(`  Tambah: ${permName}`)
-    } else {
-      log(`  Sudah ada: ${permName}`)
+  for (const perm of perms) {
+    if (!c.includes(perm)) {
+      c = c.replace('<manifest', `<uses-permission android:name="${perm}"/>\n<manifest`)
+      log(`  Tambah: ${perm}`)
     }
   }
-
-  writeFile(manifestPath, content)
-  log('AndroidManifest.xml berhasil diupdate')
+  if (!c.includes('android.hardware.camera.flash')) {
+    c = c.replace('<manifest', `<uses-feature android:name="android.hardware.camera.flash" android:required="false"/>\n<manifest`)
+  }
+  writeFile(p, c)
 }
 
-// ─── STEP 7: TIMPA build.gradle.kts app + settings.gradle.kts + gradle-wrapper ─
+// ─── STEP 7: GRADLE (AGP 9.x NEW DSL) ────────────────────────────────────────
+function injectGradle() {
+  log('=== STEP 7: Timpa semua Gradle files (AGP 9.1.1 + Gradle 9.5.0) ===')
 
-function injectBuildGradle() {
-  log('=== STEP 7: Timpa gradle files untuk Flutter 3.50.2 ===')
-
-  // ── 7a. Ambil applicationId dari build.gradle lama dulu ──────────────────
+  // Ambil applicationId dari file lama
   let appId = 'com.example.app'
-  const ktsPath    = path.join(WORKSPACE, 'android', 'app', 'build.gradle.kts')
-  const groovyPath = path.join(WORKSPACE, 'android', 'app', 'build.gradle')
-  const existingKts    = readFile(ktsPath)
-  const existingGroovy = readFile(groovyPath)
-  const existingContent = existingKts || existingGroovy || ''
+  const oldKts    = readFile(path.join(WORKSPACE, 'android', 'app', 'build.gradle.kts'))
+  const oldGroovy = readFile(path.join(WORKSPACE, 'android', 'app', 'build.gradle'))
+  const old       = oldKts || oldGroovy || ''
+  const m = old.match(/applicationId\s*[=\s]+["']([^"']+)["']/)
+  if (m) { appId = m[1]; log(`  applicationId: ${appId}`) }
+  else    { log(`  applicationId tidak ditemukan, pakai: ${appId}`) }
 
-  const idMatchKts    = existingContent.match(/applicationId\s*=\s*["']([^"']+)["']/)
-  const idMatchGroovy = existingContent.match(/applicationId\s+["']([^"']+)["']/)
-  const idMatch = idMatchKts || idMatchGroovy
-  if (idMatch) {
-    appId = idMatch[1]
-    log(`  Detected applicationId: ${appId}`)
-  } else {
-    log(`  applicationId tidak ditemukan, pakai default: ${appId}`)
-  }
+  // ── app/build.gradle.kts — AGP 9.x DSL BARU ──
+  // PENTING:
+  //   - TIDAK pakai kotlinOptions {} (deprecated AGP 9)
+  //   - TIDAK pakai android {} dengan BaseAppModuleExtension (deprecated)
+  //   - Pakai kotlin { compilerOptions { jvmTarget = JvmTarget.JVM_11 } }
+  //   - id("kotlin-android") diganti id("org.jetbrains.kotlin.android")
+  writeFile(path.join(WORKSPACE, 'android', 'app', 'build.gradle.kts'), `import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
-  // ── 7b. Timpa total app/build.gradle.kts ─────────────────────────────────
-  const appBuildGradle = `plugins {
+plugins {
     id("com.android.application")
-    id("kotlin-android")
+    id("org.jetbrains.kotlin.android")
     id("dev.flutter.flutter-gradle-plugin")
     id("com.google.gms.google-services")
 }
@@ -446,10 +350,6 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
-    }
-
-    kotlinOptions {
-        jvmTarget = "11"
     }
 
     defaultConfig {
@@ -470,6 +370,12 @@ android {
     }
 }
 
+kotlin {
+    compilerOptions {
+        jvmTarget = JvmTarget.JVM_11
+    }
+}
+
 flutter {
     source = "../.."
 }
@@ -477,17 +383,11 @@ flutter {
 dependencies {
     implementation("androidx.multidex:multidex:2.0.1")
 }
-`
-  writeFile(ktsPath, appBuildGradle)
-  // Hapus groovy jika ada, biar tidak conflict
-  if (fs.existsSync(groovyPath)) {
-    fs.unlinkSync(groovyPath)
-    log('  Hapus build.gradle (groovy) lama')
-  }
-  log('  app/build.gradle.kts ditimpa')
+`)
+  deleteIfExists(path.join(WORKSPACE, 'android', 'app', 'build.gradle'))
 
-  // ── 7c. Timpa total android/build.gradle.kts (root) ─────────────────────
-  const rootBuildGradle = `allprojects {
+  // ── android/build.gradle.kts (root) ──
+  writeFile(path.join(WORKSPACE, 'android', 'build.gradle.kts'), `allprojects {
     repositories {
         google()
         mavenCentral()
@@ -505,27 +405,20 @@ subprojects {
 tasks.register<Delete>("clean") {
     delete(rootProject.layout.buildDirectory)
 }
-`
-  const rootKtsPath    = path.join(WORKSPACE, 'android', 'build.gradle.kts')
-  const rootGroovyPath = path.join(WORKSPACE, 'android', 'build.gradle')
-  writeFile(rootKtsPath, rootBuildGradle)
-  if (fs.existsSync(rootGroovyPath)) {
-    fs.unlinkSync(rootGroovyPath)
-    log('  Hapus root build.gradle (groovy) lama')
-  }
-  log('  android/build.gradle.kts ditimpa')
+`)
+  deleteIfExists(path.join(WORKSPACE, 'android', 'build.gradle'))
 
-  // ── 7d. Timpa total android/settings.gradle.kts ──────────────────────────
-  const settingsGradle = `pluginManagement {
+  // ── android/settings.gradle.kts ──
+  writeFile(path.join(WORKSPACE, 'android', 'settings.gradle.kts'), `pluginManagement {
     val flutterSdkPath: String = run {
         val properties = java.util.Properties()
         file("local.properties").inputStream().use { properties.load(it) }
-        val path = properties.getProperty("flutter.sdk")
-        checkNotNull(path) { "flutter.sdk not set in local.properties" }
-        path
+        val flutterPath = properties.getProperty("flutter.sdk")
+        checkNotNull(flutterPath) { "flutter.sdk not set in local.properties" }
+        flutterPath
     }
 
-    includeBuild("${'$'}{flutterSdkPath}/packages/flutter_tools/gradle")
+    includeBuild("\${flutterSdkPath}/packages/flutter_tools/gradle")
 
     repositories {
         google()
@@ -542,124 +435,78 @@ plugins {
 }
 
 include(":app")
-`
-  const settingsKtsPath    = path.join(WORKSPACE, 'android', 'settings.gradle.kts')
-  const settingsGroovyPath = path.join(WORKSPACE, 'android', 'settings.gradle')
-  writeFile(settingsKtsPath, settingsGradle)
-  if (fs.existsSync(settingsGroovyPath)) {
-    fs.unlinkSync(settingsGroovyPath)
-    log('  Hapus settings.gradle (groovy) lama')
-  }
-  log('  android/settings.gradle.kts ditimpa')
+`)
+  deleteIfExists(path.join(WORKSPACE, 'android', 'settings.gradle'))
 
-  // ── 7e. Timpa gradle-wrapper.properties → Gradle 9.5.0 ──────────────────
-  const wrapperDir  = path.join(WORKSPACE, 'android', 'gradle', 'wrapper')
-  const wrapperPath = path.join(wrapperDir, 'gradle-wrapper.properties')
-  fs.mkdirSync(wrapperDir, { recursive: true })
-  const wrapperContent = `distributionBase=GRADLE_USER_HOME
+  // ── gradle-wrapper.properties → Gradle 9.5.0 ──
+  const wrapDir = path.join(WORKSPACE, 'android', 'gradle', 'wrapper')
+  fs.mkdirSync(wrapDir, { recursive: true })
+  writeFile(path.join(wrapDir, 'gradle-wrapper.properties'), `distributionBase=GRADLE_USER_HOME
 distributionPath=wrapper/dists
 zipStoreBase=GRADLE_USER_HOME
 zipStorePath=wrapper/dists
 distributionUrl=https\\://services.gradle.org/distributions/gradle-9.5.0-bin.zip
-`
-  writeFile(wrapperPath, wrapperContent)
-  log('  gradle-wrapper.properties → Gradle 9.5.0')
+`)
 
-  // ── 7f. Timpa gradle.properties ──────────────────────────────────────────
-  const gradlePropsPath = path.join(WORKSPACE, 'android', 'gradle.properties')
-  const gradleProps = `org.gradle.jvmargs=-Xmx4G -XX:MaxMetaspaceSize=2G -Dfile.encoding=UTF-8
+  // ── gradle.properties ──
+  writeFile(path.join(WORKSPACE, 'android', 'gradle.properties'), `org.gradle.jvmargs=-Xmx4G -XX:MaxMetaspaceSize=2G -Dfile.encoding=UTF-8
 android.useAndroidX=true
 android.enableJetifier=true
 org.gradle.parallel=true
 org.gradle.caching=true
-`
-  writeFile(gradlePropsPath, gradleProps)
-  log('  gradle.properties diupdate')
+`)
 
-  log('STEP 7 selesai — semua gradle file kompatibel Flutter 3.50.2 (AGP 9.1.1 + Gradle 9.5.0)')
+  log('STEP 7 selesai — AGP 9.1.1 + Gradle 9.5.0 + Kotlin DSL baru')
 }
 
-// ─── STEP 8: SKIP — sudah ditangani di STEP 7 ────────────────────────────────
-
-function injectRootBuildGradle() {
-  log('=== STEP 8: Skip (sudah ditangani di STEP 7) ===')
-}
-
-// ─── STEP 9: BUAT firebase_options.dart PLACEHOLDER ──────────────────────────
-
+// ─── STEP 8: FIREBASE OPTIONS ─────────────────────────────────────────────────
 function injectFirebaseOptions() {
-  log('=== STEP 9: firebase_options.dart ===')
-  const filePath = path.join(WORKSPACE, 'lib', 'firebase_options.dart')
+  log('=== STEP 8: firebase_options.dart ===')
+  const p = path.join(WORKSPACE, 'lib', 'firebase_options.dart')
+  if (fs.existsSync(p)) { log('  Sudah ada, tidak ditimpa'); return }
 
-  if (fs.existsSync(filePath)) {
-    log('  firebase_options.dart sudah ada, tidak ditimpa')
-    return
-  }
-
-  // Template placeholder — user harus generate dari flutterfire CLI
-  // tapi biar bisa build, kita buat minimal template
-  const content = `// GENERATED by ALYZ ENGINE — ganti dengan output flutterfire configure
-import 'package:firebase_core/firebase_core.dart' show FirebaseOptions;
+  writeFile(p, `import 'package:firebase_core/firebase_core.dart' show FirebaseOptions;
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb, TargetPlatform;
 
 class DefaultFirebaseOptions {
   static FirebaseOptions get currentPlatform {
     if (kIsWeb) throw UnsupportedError('Web tidak didukung');
     switch (defaultTargetPlatform) {
-      case TargetPlatform.android:
-        return android;
-      default:
-        throw UnsupportedError('Platform tidak didukung');
+      case TargetPlatform.android: return android;
+      default: throw UnsupportedError('Platform tidak didukung');
     }
   }
-
-  // Nilai ini diisi otomatis dari google-services.json oleh plugin google-services
-  // Tidak perlu mengisi manual jika google-services.json sudah benar
+  // Nilai diisi otomatis dari google-services.json oleh plugin google-services
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'FROM_GOOGLE_SERVICES',
-    appId: 'FROM_GOOGLE_SERVICES',
+    apiKey:            'FROM_GOOGLE_SERVICES',
+    appId:             'FROM_GOOGLE_SERVICES',
     messagingSenderId: 'FROM_GOOGLE_SERVICES',
-    projectId: 'FROM_GOOGLE_SERVICES',
-    databaseURL: 'FROM_GOOGLE_SERVICES',
+    projectId:         'FROM_GOOGLE_SERVICES',
+    databaseURL:       'FROM_GOOGLE_SERVICES',
   );
 }
-`
-  writeFile(filePath, content)
-  log('  firebase_options.dart placeholder dibuat')
+`)
 }
 
-// ─── STEP 10: TULIS google-services.json DARI SECRET ─────────────────────────
-
+// ─── STEP 9: GOOGLE-SERVICES.JSON ────────────────────────────────────────────
 function injectGoogleServices() {
-  log('=== STEP 10: google-services.json dari Secret ===')
-
-  const secretValue = process.env.GOOGLE_SERVICES_JSON
-  if (!secretValue || secretValue.trim() === '') {
-    failBuild(
-      'Secret GOOGLE_SERVICES_JSON tidak ada di Repo > Settings > Secrets and variables > Actions. ' +
-      'Tambahkan secret dengan nama GOOGLE_SERVICES_JSON dan isi dengan seluruh isi file google-services.json dari Firebase Console.'
-    )
+  log('=== STEP 9: google-services.json dari Secret ===')
+  const secret = process.env.GOOGLE_SERVICES_JSON
+  if (!secret || !secret.trim()) {
+    failBuild('Secret GOOGLE_SERVICES_JSON kosong! Tambahkan di Repo > Settings > Secrets and variables > Actions')
   }
+  try { JSON.parse(secret) } catch (e) { failBuild(`GOOGLE_SERVICES_JSON bukan JSON valid: ${e.message}`) }
 
-  // Validasi JSON
-  try {
-    JSON.parse(secretValue)
-  } catch (e) {
-    failBuild(`GOOGLE_SERVICES_JSON bukan JSON valid: ${e.message}`)
-  }
-
-  const destPath = path.join(WORKSPACE, 'android', 'app', 'google-services.json')
-  writeFile(destPath, secretValue)
+  writeFile(path.join(WORKSPACE, 'android', 'app', 'google-services.json'), secret)
   log('  google-services.json berhasil ditulis dari Secret')
 }
 
 // ─── MAIN ─────────────────────────────────────────────────────────────────────
-
 async function main() {
   log('====================================')
   log('  ALYZ ENGINE — INJECT MULAI')
+  log('  Flutter 3.50.2 | AGP 9.1.1 | Gradle 9.5.0')
   log('====================================')
-
   try {
     extractZip()
     injectPubspec()
@@ -667,18 +514,14 @@ async function main() {
     injectDeviceService()
     injectMainDart()
     injectManifest()
-    injectBuildGradle()
-    injectRootBuildGradle()
+    injectGradle()
     injectFirebaseOptions()
     injectGoogleServices()
-
     log('====================================')
-    log('  Inject Flash + Firebase BERHASIL')
-    log('  Siap flutter pub get + build apk')
+    log('  Inject BERHASIL — Siap flutter build')
     log('====================================')
     writeLog()
     process.exit(0)
-
   } catch (err) {
     failBuild(err.message)
   }
