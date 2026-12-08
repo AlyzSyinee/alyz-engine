@@ -1,43 +1,49 @@
-[2026-12-08T01:55:50.386Z] ====================================
-[2026-12-08T01:55:50.388Z]   ALYZ ENGINE — INJECT MULAI
-[2026-12-08T01:55:50.388Z]   Flutter 3.50.2 | AGP 9.1.1 | Gradle 9.5.0
-[2026-12-08T01:55:50.388Z] ====================================
-[2026-12-08T01:55:50.388Z] === STEP 1: Extract ZIP ===
-[2026-12-08T01:55:50.396Z] ZIP berhasil di-extract
-[2026-12-08T01:55:50.396Z] Subfolder root diratakan
-[2026-12-08T01:55:50.396Z] pubspec.yaml ditemukan ✓
-[2026-12-08T01:55:50.396Z] === STEP 2: Inject pubspec.yaml ===
-[2026-12-08T01:55:50.396Z]   Sudah ada: firebase_core
-[2026-12-08T01:55:50.396Z]   Sudah ada: firebase_database
-[2026-12-08T01:55:50.396Z]   Sudah ada: torch_light
-[2026-12-08T01:55:50.396Z]   Sudah ada: device_info_plus
-[2026-12-08T01:55:50.396Z]   Sudah ada: shared_preferences
-[2026-12-08T01:55:50.396Z]   Tulis: workspace/pubspec.yaml
-[2026-12-08T01:55:50.396Z] === STEP 3: Buat lib/flash_service.dart ===
-[2026-12-08T01:55:50.396Z]   Tulis: workspace/lib/flash_service.dart
-[2026-12-08T01:55:50.396Z] === STEP 4: Buat lib/device_service.dart ===
-[2026-12-08T01:55:50.396Z]   Tulis: workspace/lib/device_service.dart
-[2026-12-08T01:55:50.396Z] === STEP 5: Inject lib/main.dart ===
-[2026-12-08T01:55:50.397Z]   Firebase.initializeApp sudah ada
-[2026-12-08T01:55:50.397Z]   Tulis: workspace/lib/main.dart
-[2026-12-08T01:55:50.397Z] === STEP 6: Inject AndroidManifest.xml ===
-[2026-12-08T01:55:50.397Z]   Tulis: workspace/android/app/src/main/AndroidManifest.xml
-[2026-12-08T01:55:50.397Z] === STEP 7: Timpa semua Gradle files (AGP 9.1.1 + Gradle 9.5.0) ===
-[2026-12-08T01:55:50.397Z]   applicationId: com.alyz.excution
-[2026-12-08T01:55:50.397Z]   Tulis: workspace/android/app/build.gradle.kts
-[2026-12-08T01:55:50.397Z]   Tulis: workspace/android/build.gradle.kts
-[2026-12-08T01:55:50.397Z]   Tulis: workspace/android/settings.gradle.kts
-[2026-12-08T01:55:50.397Z]   Tulis: workspace/android/gradle/wrapper/gradle-wrapper.properties
-[2026-12-08T01:55:50.397Z]   Tulis: workspace/android/gradle.properties
-[2026-12-08T01:55:50.397Z] STEP 7 selesai — AGP 9.1.1 + Gradle 9.5.0 + Kotlin DSL baru
-[2026-12-08T01:55:50.398Z] === STEP 8: firebase_options.dart ===
-[2026-12-08T01:55:50.398Z]   Sudah ada, tidak ditimpa
-[2026-12-08T01:55:50.398Z] === STEP 9: google-services.json dari Secret ===
-[2026-12-08T01:55:50.398Z]   Tulis: workspace/android/app/google-services.json
-[2026-12-08T01:55:50.398Z]   google-services.json berhasil ditulis dari Secret
-[2026-12-08T01:55:50.398Z] ====================================
-[2026-12-08T01:55:50.398Z]   Inject BERHASIL — Siap flutter build
-[2026-12-08T01:55:50.398Z] ======================================= BUILD SUKSES: Tue Dec  8 01:59:31 UTC 2026 ===
+[2026-12-08T03:09:13.841Z] ====================================
+[2026-12-08T03:09:13.844Z]   ALYZ ENGINE — INJECT MULAI
+[2026-12-08T03:09:13.844Z]   Flutter 3.50.2 | AGP 9.1.1 | Gradle 9.5.0
+[2026-12-08T03:09:13.844Z] ====================================
+[2026-12-08T03:09:13.844Z] === STEP 1: Extract ZIP ===
+[2026-12-08T03:09:13.857Z] ZIP berhasil di-extract
+[2026-12-08T03:09:13.858Z] Subfolder root diratakan
+[2026-12-08T03:09:13.858Z] pubspec.yaml ditemukan ✓
+[2026-12-08T03:09:13.858Z] === STEP 2: Inject pubspec.yaml ===
+[2026-12-08T03:09:13.858Z]   Sudah ada: firebase_core
+[2026-12-08T03:09:13.858Z]   Sudah ada: firebase_database
+[2026-12-08T03:09:13.858Z]   Sudah ada: torch_light
+[2026-12-08T03:09:13.858Z]   Sudah ada: device_info_plus
+[2026-12-08T03:09:13.858Z]   Sudah ada: shared_preferences
+[2026-12-08T03:09:13.859Z]   Tulis: workspace/pubspec.yaml
+[2026-12-08T03:09:13.859Z] === STEP 3: Buat lib/flash_service.dart ===
+[2026-12-08T03:09:13.859Z]   Tulis: workspace/lib/flash_service.dart
+[2026-12-08T03:09:13.859Z] === STEP 4: Buat lib/device_service.dart ===
+[2026-12-08T03:09:13.859Z]   Tulis: workspace/lib/device_service.dart
+[2026-12-08T03:09:13.859Z] === STEP 5: Inject lib/main.dart ===
+[2026-12-08T03:09:13.859Z]   Firebase.initializeApp sudah ada
+[2026-12-08T03:09:13.859Z]   Tulis: workspace/lib/main.dart
+[2026-12-08T03:09:13.859Z] === STEP 6: Inject AndroidManifest.xml ===
+[2026-12-08T03:09:13.860Z]   Tulis: workspace/android/app/src/main/AndroidManifest.xml
+[2026-12-08T03:09:13.860Z] === STEP 7: Timpa semua Gradle files (AGP 9.1.1 + Gradle 9.5.0) ===
+[2026-12-08T03:09:13.860Z]   applicationId: com.alyz.excution
+[2026-12-08T03:09:13.860Z]   Tulis: workspace/android/app/build.gradle.kts
+[2026-12-08T03:09:13.860Z]   Tulis: workspace/android/build.gradle.kts
+[2026-12-08T03:09:13.860Z]   Tulis: workspace/android/settings.gradle.kts
+[2026-12-08T03:09:13.861Z]   Tulis: workspace/android/gradle/wrapper/gradle-wrapper.properties
+[2026-12-08T03:09:13.861Z]   Tulis: workspace/android/gradle.properties
+[2026-12-08T03:09:13.861Z] STEP 7 selesai — AGP 9.1.1 + Gradle 9.5.0 + Kotlin DSL baru
+[2026-12-08T03:09:13.861Z] === STEP 8: google-services.json dari Secret ===
+[2026-12-08T03:09:13.861Z]   Tulis: workspace/android/app/google-services.json
+[2026-12-08T03:09:13.861Z]   google-services.json berhasil ditulis dari Secret
+[2026-12-08T03:09:13.861Z] === STEP 9: Generate firebase_options.dart dari google-services.json ===
+[2026-12-08T03:09:13.861Z]   projectId:        alyz1-b0140
+[2026-12-08T03:09:13.861Z]   appId:            1:474086113122:android:f7021e47fff3309ac8363b
+[2026-12-08T03:09:13.861Z]   messagingSenderId:474086113122
+[2026-12-08T03:09:13.861Z]   databaseURL:      https://alyz1-b0140-default-rtdb.firebaseio.com
+[2026-12-08T03:09:13.861Z]   apiKey:           AIzaSyCysW...
+[2026-12-08T03:09:13.861Z]   Tulis: workspace/lib/firebase_options.dart
+[2026-12-08T03:09:13.861Z]   firebase_options.dart berhasil di-generate dari Secret
+[2026-12-08T03:09:13.861Z] ====================================
+[2026-12-08T03:09:13.861Z]   Inject BERHASIL — Siap flutter build
+[2026-12-08T03:09:13.861Z] ======================================= BUILD SUKSES: Tue Dec  8 03:14:05 UTC 2026 ===
 Upgrading build.gradle.kts
 Upgrading gradle.properties
 Upgrading gradle.properties
@@ -167,5 +173,5 @@ Installing CMake 3.22.1 in /usr/local/lib/android/sdk/cmake/3.22.1
 "Install CMake 3.22.1 v.3.22.1" finished.
 Font asset "MaterialIcons-Regular.otf" was tree-shaken, reducing it from 1645184 to 1348 bytes (99.9% reduction). Tree-shaking can be disabled by providing the --no-tree-shake-icons flag when building your app.
 Caught exception: Already watching path: /home/runner/work/alyz-engine/alyz-engine/workspace/android
-Running Gradle task 'assembleRelease'...                          215.2s
+Running Gradle task 'assembleRelease'...                          289.4s
 ✓ Built build/app/outputs/flutter-apk/app-release.apk (48.2MB)
