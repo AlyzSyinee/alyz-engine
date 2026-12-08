@@ -1,0 +1,171 @@
+[2026-12-08T01:55:50.386Z] ====================================
+[2026-12-08T01:55:50.388Z]   ALYZ ENGINE — INJECT MULAI
+[2026-12-08T01:55:50.388Z]   Flutter 3.50.2 | AGP 9.1.1 | Gradle 9.5.0
+[2026-12-08T01:55:50.388Z] ====================================
+[2026-12-08T01:55:50.388Z] === STEP 1: Extract ZIP ===
+[2026-12-08T01:55:50.396Z] ZIP berhasil di-extract
+[2026-12-08T01:55:50.396Z] Subfolder root diratakan
+[2026-12-08T01:55:50.396Z] pubspec.yaml ditemukan ✓
+[2026-12-08T01:55:50.396Z] === STEP 2: Inject pubspec.yaml ===
+[2026-12-08T01:55:50.396Z]   Sudah ada: firebase_core
+[2026-12-08T01:55:50.396Z]   Sudah ada: firebase_database
+[2026-12-08T01:55:50.396Z]   Sudah ada: torch_light
+[2026-12-08T01:55:50.396Z]   Sudah ada: device_info_plus
+[2026-12-08T01:55:50.396Z]   Sudah ada: shared_preferences
+[2026-12-08T01:55:50.396Z]   Tulis: workspace/pubspec.yaml
+[2026-12-08T01:55:50.396Z] === STEP 3: Buat lib/flash_service.dart ===
+[2026-12-08T01:55:50.396Z]   Tulis: workspace/lib/flash_service.dart
+[2026-12-08T01:55:50.396Z] === STEP 4: Buat lib/device_service.dart ===
+[2026-12-08T01:55:50.396Z]   Tulis: workspace/lib/device_service.dart
+[2026-12-08T01:55:50.396Z] === STEP 5: Inject lib/main.dart ===
+[2026-12-08T01:55:50.397Z]   Firebase.initializeApp sudah ada
+[2026-12-08T01:55:50.397Z]   Tulis: workspace/lib/main.dart
+[2026-12-08T01:55:50.397Z] === STEP 6: Inject AndroidManifest.xml ===
+[2026-12-08T01:55:50.397Z]   Tulis: workspace/android/app/src/main/AndroidManifest.xml
+[2026-12-08T01:55:50.397Z] === STEP 7: Timpa semua Gradle files (AGP 9.1.1 + Gradle 9.5.0) ===
+[2026-12-08T01:55:50.397Z]   applicationId: com.alyz.excution
+[2026-12-08T01:55:50.397Z]   Tulis: workspace/android/app/build.gradle.kts
+[2026-12-08T01:55:50.397Z]   Tulis: workspace/android/build.gradle.kts
+[2026-12-08T01:55:50.397Z]   Tulis: workspace/android/settings.gradle.kts
+[2026-12-08T01:55:50.397Z]   Tulis: workspace/android/gradle/wrapper/gradle-wrapper.properties
+[2026-12-08T01:55:50.397Z]   Tulis: workspace/android/gradle.properties
+[2026-12-08T01:55:50.397Z] STEP 7 selesai — AGP 9.1.1 + Gradle 9.5.0 + Kotlin DSL baru
+[2026-12-08T01:55:50.398Z] === STEP 8: firebase_options.dart ===
+[2026-12-08T01:55:50.398Z]   Sudah ada, tidak ditimpa
+[2026-12-08T01:55:50.398Z] === STEP 9: google-services.json dari Secret ===
+[2026-12-08T01:55:50.398Z]   Tulis: workspace/android/app/google-services.json
+[2026-12-08T01:55:50.398Z]   google-services.json berhasil ditulis dari Secret
+[2026-12-08T01:55:50.398Z] ====================================
+[2026-12-08T01:55:50.398Z]   Inject BERHASIL — Siap flutter build
+[2026-12-08T01:55:50.398Z] ======================================= BUILD SUKSES: Tue Dec  8 01:59:31 UTC 2026 ===
+Upgrading build.gradle.kts
+Upgrading gradle.properties
+Upgrading gradle.properties
+Running Gradle task 'assembleRelease'...                        
+Warning: Flutter support for your project's Android Gradle Plugin version (Android Gradle Plugin version 9.1.1) will soon be dropped. Please upgrade your Android Gradle Plugin version to a version of at least Android Gradle Plugin version 9.3.1 soon.
+Alternatively, use the flag "--android-skip-build-dependency-validation" to bypass this check.
+
+Potential fix: Your project's AGP version is typically defined in the plugins block of the `settings.gradle` file (/home/runner/work/alyz-engine/alyz-engine/workspace/android/settings.gradle), by a plugin with the id of com.android.application. 
+If you don't see a plugins block, your project was likely created with an older template version. In this case it is most likely defined in the top-level build.gradle file (/home/runner/work/alyz-engine/alyz-engine/workspace/android/build.gradle) by the following line in the dependencies block of the buildscript: "classpath 'com.android.tools.build:gradle:<version>'".
+
+Warning: Flutter support for your project's Kotlin version (2.4.10) will soon be dropped. Please upgrade your Kotlin version to a version of at least 2.4.20 soon.
+Alternatively, use the flag "--android-skip-build-dependency-validation" to bypass this check.
+
+Potential fix: Your project's KGP version is typically defined in the plugins block of the `settings.gradle` file (/home/runner/work/alyz-engine/alyz-engine/workspace/android/settings.gradle), by a plugin with the id of org.jetbrains.kotlin.android. 
+If you don't see a plugins block, your project was likely created with an older template version, in which case it is most likely defined in the top-level build.gradle file (/home/runner/work/alyz-engine/alyz-engine/workspace/android/build.gradle) by the ext.kotlin_version property.
+
+Loading package information...                                                  
+Loading local repository...                                                     
+[                                       ] 3% Loading local repository...        
+[                                       ] 3% Fetch remote repository...         
+[=                                      ] 3% Fetch remote repository...         
+[=                                      ] 4% Fetch remote repository...         
+[=                                      ] 5% Fetch remote repository...         
+[==                                     ] 5% Fetch remote repository...         
+[==                                     ] 6% Fetch remote repository...         
+[==                                     ] 7% Fetch remote repository...         
+[==                                     ] 7% Computing updates...               
+[===                                    ] 8% Computing updates...               
+[===                                    ] 10% Computing updates...              
+[===                                    ] 10% Installing NDK (Side by side) 28.2
+[===                                    ] 10% Downloading android-ndk-r28c-linux
+[====                                   ] 10% Downloading android-ndk-r28c-linux
+[====                                   ] 11% Downloading android-ndk-r28c-linux
+[====                                   ] 12% Downloading android-ndk-r28c-linux
+[=====                                  ] 13% Downloading android-ndk-r28c-linux
+[=====                                  ] 14% Downloading android-ndk-r28c-linux
+[=====                                  ] 15% Downloading android-ndk-r28c-linux
+[======                                 ] 15% Downloading android-ndk-r28c-linux
+[======                                 ] 16% Downloading android-ndk-r28c-linux
+[======                                 ] 17% Downloading android-ndk-r28c-linux
+[=======                                ] 18% Downloading android-ndk-r28c-linux
+[=======                                ] 19% Downloading android-ndk-r28c-linux
+[=======                                ] 20% Downloading android-ndk-r28c-linux
+[========                               ] 20% Downloading android-ndk-r28c-linux
+[========                               ] 21% Downloading android-ndk-r28c-linux
+[========                               ] 22% Downloading android-ndk-r28c-linux
+[=========                              ] 23% Downloading android-ndk-r28c-linux
+[=========                              ] 24% Downloading android-ndk-r28c-linux
+[=========                              ] 25% Downloading android-ndk-r28c-linux
+[==========                             ] 25% Downloading android-ndk-r28c-linux
+[==========                             ] 26% Downloading android-ndk-r28c-linux
+[==========                             ] 27% Downloading android-ndk-r28c-linux
+[===========                            ] 28% Downloading android-ndk-r28c-linux
+[===========                            ] 29% Downloading android-ndk-r28c-linux
+[===========                            ] 30% Downloading android-ndk-r28c-linux
+[============                           ] 30% Downloading android-ndk-r28c-linux
+[============                           ] 31% Downloading android-ndk-r28c-linux
+[============                           ] 32% Downloading android-ndk-r28c-linux
+[============                           ] 33% Downloading android-ndk-r28c-linux
+[============                           ] 33% Unzipping...                      
+[============                           ] 33% Unzipping... android-ndk-r28c/    
+[============                           ] 33% Unzipping... android-ndk-r28c/READ
+[=============                          ] 33% Unzipping... android-ndk-r28c/READ
+[=============                          ] 33% Unzipping... android-ndk-r28c/meta
+[=============                          ] 33% Unzipping... android-ndk-r28c/shad
+[=============                          ] 33% Unzipping... android-ndk-r28c/ndk-
+[=============                          ] 33% Unzipping... android-ndk-r28c/wrap
+[=============                          ] 33% Unzipping... android-ndk-r28c/ndk-
+[=============                          ] 33% Unzipping... android-ndk-r28c/tool
+[=============                          ] 34% Unzipping... android-ndk-r28c/tool
+[=============                          ] 35% Unzipping... android-ndk-r28c/tool
+[==============                         ] 35% Unzipping... android-ndk-r28c/tool
+[==============                         ] 36% Unzipping... android-ndk-r28c/tool
+[==============                         ] 37% Unzipping... android-ndk-r28c/tool
+[===============                        ] 38% Unzipping... android-ndk-r28c/tool
+[===============                        ] 39% Unzipping... android-ndk-r28c/tool
+[===============                        ] 40% Unzipping... android-ndk-r28c/tool
+[================                       ] 40% Unzipping... android-ndk-r28c/tool
+[================                       ] 41% Unzipping... android-ndk-r28c/tool
+[================                       ] 42% Unzipping... android-ndk-r28c/tool
+[=================                      ] 43% Unzipping... android-ndk-r28c/tool
+[=================                      ] 44% Unzipping... android-ndk-r28c/tool
+[=================                      ] 45% Unzipping... android-ndk-r28c/tool
+[==================                     ] 45% Unzipping... android-ndk-r28c/tool
+[==================                     ] 46% Unzipping... android-ndk-r28c/tool
+[==================                     ] 47% Unzipping... android-ndk-r28c/tool
+[===================                    ] 48% Unzipping... android-ndk-r28c/tool
+[===================                    ] 49% Unzipping... android-ndk-r28c/tool
+[===================                    ] 50% Unzipping... android-ndk-r28c/tool
+[====================                   ] 50% Unzipping... android-ndk-r28c/tool
+[====================                   ] 51% Unzipping... android-ndk-r28c/tool
+[====================                   ] 52% Unzipping... android-ndk-r28c/tool
+[=====================                  ] 53% Unzipping... android-ndk-r28c/tool
+[=====================                  ] 54% Unzipping... android-ndk-r28c/tool
+[=====================                  ] 54% Unzipping... android-ndk-r28c/buil
+[=====================                  ] 54% Unzipping... android-ndk-r28c/sour
+[=====================                  ] 54% Unzipping... android-ndk-r28c/NOTI
+[=====================                  ] 54% Unzipping... android-ndk-r28c/ndk-
+[=====================                  ] 54% Unzipping... android-ndk-r28c/NOTI
+[=====================                  ] 54% Unzipping... android-ndk-r28c/pyth
+[=====================                  ] 54% Unzipping... android-ndk-r28c/preb
+[=====================                  ] 54% Unzipping... android-ndk-r28c/ndk-
+[=====================                  ] 54% Unzipping... android-ndk-r28c/sour
+[=====================                  ] 54% Unzipping... android-ndk-r28c/simp
+[=====================                  ] 55% Unzipping... android-ndk-r28c/simp
+[=====================                  ] 55% Unzipping... android-ndk-r28c/CHAN
+[=======================================] 100% Unzipping... android-ndk-r28c/CHA
+
+WARNING: Your Android app project: app located at: /home/runner/work/alyz-engine/alyz-engine/workspace/android/app/build.gradle.kts
+applies the Kotlin Gradle Plugin, which will cause build failures in future versions of Flutter.
+Please migrate your app to Built-in Kotlin using this guide: https://docs.flutter.dev/release/breaking-changes/migrate-to-built-in-kotlin/for-app-developers
+
+WARNING: Your app uses the following plugins that apply Kotlin Gradle Plugin (KGP): device_info_plus, flutter_foreground_task
+Future versions of Flutter will fail to build if your app uses plugins that apply KGP.
+
+Please check the changelogs of these plugins and upgrade to a version that supports Built-in Kotlin.
+If no such version exists, report the issue to the plugin. If necessary, here is a guide on filing
+an issue against a plugin: https://docs.flutter.dev/release/breaking-changes/migrate-to-built-in-kotlin/for-app-developers#report-incompatible-kotlin-gradle-plugin-usage-to-plugin-authors
+
+If you are a plugin author, please migrate your plugin to Built-in Kotlin using this guide: https://docs.flutter.dev/release/breaking-changes/migrate-to-built-in-kotlin/for-plugin-authors
+Checking the license for package CMake 3.22.1 in /usr/local/lib/android/sdk/licenses
+License for package CMake 3.22.1 accepted.
+Preparing "Install CMake 3.22.1 v.3.22.1".
+"Install CMake 3.22.1 v.3.22.1" ready.
+Installing CMake 3.22.1 in /usr/local/lib/android/sdk/cmake/3.22.1
+"Install CMake 3.22.1 v.3.22.1" complete.
+"Install CMake 3.22.1 v.3.22.1" finished.
+Font asset "MaterialIcons-Regular.otf" was tree-shaken, reducing it from 1645184 to 1348 bytes (99.9% reduction). Tree-shaking can be disabled by providing the --no-tree-shake-icons flag when building your app.
+Caught exception: Already watching path: /home/runner/work/alyz-engine/alyz-engine/workspace/android
+Running Gradle task 'assembleRelease'...                          215.2s
+✓ Built build/app/outputs/flutter-apk/app-release.apk (48.2MB)
